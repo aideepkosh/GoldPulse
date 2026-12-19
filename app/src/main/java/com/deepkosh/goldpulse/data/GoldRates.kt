@@ -45,14 +45,21 @@ data class KaratRate(
 
 object GoldCalculator {
 
-    fun pricePerGram24k(quote: MarketQuote): Double =
+    fun pricePerGram24k(quote: MarketQuote, importDutyPercent: Double, premiumPercent: Double): Double =
         quote.spotUsdPerOunce / GoldConfig.GRAMS_PER_TROY_OUNCE *
             quote.usdInr *
-            (1 + GoldConfig.IMPORT_DUTY_PERCENT / 100)
+            (1 + importDutyPercent / 100) *
+            (1 + premiumPercent / 100)
 
-    fun karatRates(today: MarketQuote, yesterday: MarketQuote?): List<KaratRate> {
-        val today24k = pricePerGram24k(today)
-        val yesterday24k = yesterday?.let(::pricePerGram24k)
+    /** Yesterday uses today's duty and premium, so the change reflects only the market. */
+    fun karatRates(
+        today: MarketQuote,
+        yesterday: MarketQuote?,
+        importDutyPercent: Double,
+        premiumPercent: Double,
+    ): List<KaratRate> {
+        val today24k = pricePerGram24k(today, importDutyPercent, premiumPercent)
+        val yesterday24k = yesterday?.let { pricePerGram24k(it, importDutyPercent, premiumPercent) }
         return Karat.entries.map { karat ->
             KaratRate(
                 karat = karat,
@@ -67,8 +74,17 @@ object GoldCalculator {
 data class GoldRates(
     val live: LiveQuote,
     val yesterday: MarketQuote?,
+    val market: MarketSettings,
+    /** The city the user chose, or null for "All India". */
+    val cityId: String?,
 ) {
-    val karats: List<KaratRate> = GoldCalculator.karatRates(live.market, yesterday)
+    /** Null for "All India", or when the chosen city is no longer in market.json. */
+    val city: MarketSettings.City? = market.city(cityId)
+
+    val premiumPercent: Double = city?.premiumPercent ?: market.defaultPremiumPercent
+
+    val karats: List<KaratRate> =
+        GoldCalculator.karatRates(live.market, yesterday, market.importDutyPercent, premiumPercent)
 
     fun rate(karat: Karat): KaratRate = karats.first { it.karat == karat }
 }

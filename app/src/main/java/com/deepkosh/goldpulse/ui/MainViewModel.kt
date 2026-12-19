@@ -101,6 +101,12 @@ class MainViewModel(
         }
     }
 
+    /** [cityId] null means "All India". */
+    fun selectCity(cityId: String?) {
+        settings.selectedCityId = cityId
+        _uiState.update { it.copy(rates = it.rates?.copy(cityId = cityId)) }
+    }
+
     fun setDailyNotification(enabled: Boolean) {
         scheduler.setEnabled(enabled)
         _uiState.update { it.copy(dailyNotificationEnabled = enabled) }

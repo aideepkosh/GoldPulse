@@ -5,6 +5,7 @@ import android.icu.util.ULocale
 import androidx.annotation.StringRes
 import com.deepkosh.goldpulse.R
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -18,6 +19,7 @@ object RateFormat {
     private val india = ULocale("en_IN")
     private val dateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.US)
     private val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.US)
+    private val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
     private val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
 
     /** Whole rupees with Indian digit grouping, e.g. ₹1,23,456. */
@@ -47,6 +49,8 @@ object RateFormat {
     fun shortDate(epochMillis: Long): String =
         shortDateFormatter.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()))
 
+    fun date(date: LocalDate): String = dateFormatter.format(date)
+
     /** e.g. "9:00 AM", with a non-breaking space so it never wraps. */
     fun time(time: LocalTime): String = timeFormatter.format(time).replace(' ', ' ')
 
@@ -64,6 +68,14 @@ object RateFormat {
     fun changeTemplate(trend: Trend): Int = when (trend) {
         Trend.UP -> R.string.change_up
         Trend.DOWN -> R.string.change_down
+        Trend.FLAT -> R.string.change_none
+    }
+
+    /** Template taking only the percent; the FLAT template ignores it. */
+    @StringRes
+    fun shortChangeTemplate(trend: Trend): Int = when (trend) {
+        Trend.UP -> R.string.change_up_short
+        Trend.DOWN -> R.string.change_down_short
         Trend.FLAT -> R.string.change_none
     }
 }

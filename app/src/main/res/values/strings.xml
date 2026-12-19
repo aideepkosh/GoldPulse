@@ -40,7 +40,14 @@
 
     <!-- Disclaimer -->
     <string name="disclaimer_title">Indicative rate only</string>
-    <string name="disclaimer_body" formatted="false">GoldPulse calculates this rate from the international gold spot price, the USD to INR exchange rate and India\'s import duty. It excludes 3% GST, making charges and local premiums, so the price at a jeweller will be higher and varies by city. Always confirm the final price with your jeweller before buying.</string>
+    <string name="disclaimer_body" formatted="false">GoldPulse calculates this rate from the international gold spot price, the USD to INR exchange rate, India\'s import duty and the typical market premium in your city. It excludes 3% GST and making charges, so the price at a jeweller will be higher. Always confirm the final price with your jeweller before buying.</string>
+
+    <!-- City -->
+    <string name="location_icon_description">Location</string>
+    <string name="location_all_india">All India</string>
+    <string name="location_all_india_detail">Typical rate for cities not listed</string>
+    <string name="city_picker_title">Choose your city</string>
+    <string name="city_picker_subtitle">Rates include the typical market premium for the city you choose.</string>
 
     <!-- Notification setting -->
     <string name="notification_card_title">Daily rate notification</string>
@@ -54,9 +61,11 @@
     <string name="calc_spot_value">%1$s / oz</string>
     <string name="calc_fx">USD to INR</string>
     <string name="calc_duty">Import duty</string>
+    <string name="calc_premium">Market premium (%1$s)</string>
+    <string name="calc_market_updated">Duty and premiums as of</string>
     <string name="calc_source">Source</string>
-    <string name="calc_formula">24K per gram = spot ÷ %1$s × USD/INR, plus import duty. 22K = 24K × %2$s. 18K = 24K × %3$s.</string>
-    <string name="data_sources">Data: gold-api.com, Frankfurter (ECB) and fawazahmed0/currency-api.\nNo ads, no tracking, no account.</string>
+    <string name="calc_formula">24K per gram = spot ÷ %1$s × USD/INR, plus import duty and the market premium. 22K = 24K × %2$s. 18K = 24K × %3$s.</string>
+    <string name="data_sources">Data: gold-api.com, Frankfurter (ECB) and fawazahmed0/currency-api. Import duty and city premiums are updated by GoldPulse.\nNo ads, no tracking, no account.</string>
 
     <!-- Loading and errors -->
     <string name="loading">Fetching today\'s gold rate…</string>
@@ -67,8 +76,11 @@
     <string name="notification_channel_name">Daily gold rate</string>
     <string name="notification_channel_description">Today\'s 22K and 24K gold rate every morning</string>
     <string name="notification_title">Gold rate today · %1$s</string>
+    <string name="notification_title_city">Gold rate in %1$s · %2$s</string>
     <string name="notification_text">24K %1$s/g · 22K %2$s/g</string>
-    <string name="notification_rates">24K: %1$s per gram · %2$s per 10 g\n22K: %3$s per gram · %4$s per 10 g</string>
-    <string name="notification_change">24K %1$s vs yesterday</string>
-    <string name="notification_disclaimer">Indicative rate. Excludes GST and making charges.</string>
+    <string name="notification_heading">Today\'s gold rate</string>
+    <string name="notification_per_gram">%1$s/g</string>
+    <!-- Change with percent only. %1$s = percent -->
+    <string name="change_up_short">▲ %1$s</string>
+    <string name="change_down_short">▼ %1$s</string>
 </resources>

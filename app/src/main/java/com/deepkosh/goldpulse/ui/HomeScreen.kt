@@ -24,8 +24,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,6 +39,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,11 +52,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,10 +84,13 @@ import com.deepkosh.goldpulse.data.Karat
 import com.deepkosh.goldpulse.data.KaratRate
 import com.deepkosh.goldpulse.data.LiveQuote
 import com.deepkosh.goldpulse.data.MarketQuote
+import com.deepkosh.goldpulse.data.MarketSettings
 import com.deepkosh.goldpulse.notifications.RateNotifier
 import com.deepkosh.goldpulse.ui.theme.GoldCard
 import com.deepkosh.goldpulse.ui.theme.GoldPulseTheme
 import com.deepkosh.goldpulse.ui.theme.LocalPriceColors
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.abs
 
@@ -125,6 +138,7 @@ fun HomeRoute(viewModel: MainViewModel = viewModel(factory = MainViewModel.Facto
             }
         },
         onOpenNotificationSettings = { context.openNotificationSettings() },
+        onCitySelected = viewModel::selectCity,
         onMessageAction = { message ->
             when (message) {
                 UserMessage.REFRESH_FAILED -> viewModel.refresh()
@@ -143,6 +157,7 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onDailyNotificationChange: (Boolean) -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onCitySelected: (String?) -> Unit,
     onMessageAction: (UserMessage) -> Unit,
     onMessageShown: () -> Unit,
 ) {
@@ -188,6 +203,7 @@ fun HomeScreen(
                 onRefresh = onRefresh,
                 onDailyNotificationChange = onDailyNotificationChange,
                 onOpenNotificationSettings = onOpenNotificationSettings,
+                onCitySelected = onCitySelected,
                 modifier = Modifier.padding(padding),
             )
             state.isRefreshing -> LoadingState(Modifier.padding(padding))
@@ -205,8 +221,19 @@ private fun RatesContent(
     onRefresh: () -> Unit,
     onDailyNotificationChange: (Boolean) -> Unit,
     onOpenNotificationSettings: () -> Unit,
+    onCitySelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showCityPicker by rememberSaveable { mutableStateOf(false) }
+    if (showCityPicker) {
+        CityPickerSheet(
+            cities = rates.market.cities,
+            selected = rates.city,
+            onSelect = onCitySelected,
+            onDismiss = { showCityPicker = false },
+        )
+    }
+
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = onRefresh,
@@ -217,6 +244,7 @@ private fun RatesContent(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item { LocationChip(rates.city, onClick = { showCityPicker = true }) }
             item { HeroCard(rates) }
             if (state.showingSavedRate) {
                 item { SavedRateBanner() }
@@ -239,6 +267,103 @@ private fun RatesContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** [city] null means "All India". */
+@Composable
+private fun LocationChip(city: MarketSettings.City?, onClick: () -> Unit) {
+    AssistChip(
+        onClick = onClick,
+        label = { Text(city?.name ?: stringResource(R.string.location_all_india)) },
+        leadingIcon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_location),
+                contentDescription = stringResource(R.string.location_icon_description),
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        trailingIcon = {
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_drop_down),
+                contentDescription = null,
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+        shape = CircleShape,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CityPickerSheet(
+    cities: List<MarketSettings.City>,
+    selected: MarketSettings.City?,
+    onSelect: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val choose: (String?) -> Unit = { cityId ->
+        onSelect(cityId)
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Text(
+            text = stringResource(R.string.city_picker_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Text(
+            text = stringResource(R.string.city_picker_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
+        )
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            item {
+                CityOption(
+                    name = stringResource(R.string.location_all_india),
+                    detail = stringResource(R.string.location_all_india_detail),
+                    selected = selected == null,
+                    onClick = { choose(null) },
+                )
+            }
+            items(cities, key = { it.id }) { city ->
+                CityOption(
+                    name = city.name,
+                    detail = null,
+                    selected = city.id == selected?.id,
+                    onClick = { choose(city.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CityOption(name: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -530,13 +655,24 @@ private fun CalculationCard(rates: GoldRates) {
             fontWeight = FontWeight.Bold,
         )
         Spacer(Modifier.height(8.dp))
-        CalcRow(R.string.calc_spot, stringResource(R.string.calc_spot_value, RateFormat.usd(market.spotUsdPerOunce)))
-        CalcRow(R.string.calc_fx, RateFormat.rupeesWithPaise(market.usdInr))
         CalcRow(
-            R.string.calc_duty,
-            RateFormat.percent(GoldConfig.IMPORT_DUTY_PERCENT / 100, maxDecimals = 2, minDecimals = 0),
+            stringResource(R.string.calc_spot),
+            stringResource(R.string.calc_spot_value, RateFormat.usd(market.spotUsdPerOunce)),
         )
-        CalcRow(R.string.calc_source, rates.live.source)
+        CalcRow(stringResource(R.string.calc_fx), RateFormat.rupeesWithPaise(market.usdInr))
+        CalcRow(
+            stringResource(R.string.calc_duty),
+            RateFormat.percent(rates.market.importDutyPercent / 100, maxDecimals = 2, minDecimals = 0),
+        )
+        CalcRow(
+            stringResource(
+                R.string.calc_premium,
+                rates.city?.name ?: stringResource(R.string.location_all_india),
+            ),
+            RateFormat.percent(rates.premiumPercent / 100, maxDecimals = 2, minDecimals = 0),
+        )
+        CalcRow(stringResource(R.string.calc_market_updated), RateFormat.date(rates.market.updated))
+        CalcRow(stringResource(R.string.calc_source), rates.live.source)
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(
@@ -552,10 +688,10 @@ private fun CalculationCard(rates: GoldRates) {
 }
 
 @Composable
-private fun CalcRow(@StringRes label: Int, value: String) {
+private fun CalcRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Text(
-            text = stringResource(label),
+            text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
@@ -654,9 +790,17 @@ private fun Context.openNotificationSettings() {
 @Preview(showBackground = true, heightDp = 1400)
 @Composable
 private fun HomeScreenPreview() {
+    val market = MarketSettings(
+        updated = LocalDate.of(2026, 12, 18),
+        importDutyPercent = 15.0,
+        defaultPremiumPercent = 1.8,
+        cities = listOf(MarketSettings.City("bengaluru", "Bengaluru", 1.8)),
+    )
     val rates = GoldRates(
         live = LiveQuote(MarketQuote(3640.80, 92.52), "gold-api.com", System.currentTimeMillis()),
         yesterday = MarketQuote(3600.00, 92.40),
+        market = market,
+        cityId = "bengaluru",
     )
     GoldPulseTheme {
         HomeScreen(
@@ -665,6 +809,7 @@ private fun HomeScreenPreview() {
             onRefresh = {},
             onDailyNotificationChange = {},
             onOpenNotificationSettings = {},
+            onCitySelected = {},
             onMessageAction = {},
             onMessageShown = {},
         )

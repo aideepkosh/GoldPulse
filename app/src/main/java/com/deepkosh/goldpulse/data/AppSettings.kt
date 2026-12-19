@@ -21,9 +21,15 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_LAST_NOTIFIED_DAY, null)
         set(value) = prefs.edit { putString(KEY_LAST_NOTIFIED_DAY, value) }
 
+    /** Id of the chosen city in market.json, or null for "All India". */
+    var selectedCityId: String?
+        get() = prefs.getString(KEY_SELECTED_CITY, null)
+        set(value) = prefs.edit { putString(KEY_SELECTED_CITY, value) }
+
     private companion object {
         const val KEY_DAILY_NOTIFICATION = "daily_notification_enabled"
         const val KEY_PERMISSION_ASKED = "notification_permission_asked"
         const val KEY_LAST_NOTIFIED_DAY = "last_notified_day"
+        const val KEY_SELECTED_CITY = "selected_city_id"
     }
 }

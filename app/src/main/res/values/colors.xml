@@ -2,4 +2,9 @@
 <resources>
     <color name="window_background">#FFFFF8F0</color>
     <color name="notification_accent">#FFB8860B</color>
+    <!-- Rate change in the notification, matching the in-app PriceColors -->
+    <color name="price_up_light">#FF1E7B34</color>
+    <color name="price_up_dark">#FF7BD88F</color>
+    <color name="price_down_light">#FFBA1A1A</color>
+    <color name="price_down_dark">#FFFFB4AB</color>
 </resources>

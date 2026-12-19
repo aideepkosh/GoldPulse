@@ -1,6 +1,7 @@
 package com.deepkosh.goldpulse.data
 
 import android.util.Log
+import com.deepkosh.goldpulse.config.GoldConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONException
@@ -15,6 +16,7 @@ import java.time.LocalDate
  * - Frankfurter (frankfurter.dev): ECB reference USD/INR, updated each working day.
  * - fawazahmed0/currency-api: daily XAU and INR per USD, with dated history,
  *   served from two mirrors (jsDelivr and Cloudflare Pages).
+ * - GoldPulse's own market.json on GitHub Pages: import duty and city premiums.
  */
 class RateSources(private val http: HttpFetcher = HttpFetcher()) {
 
@@ -36,6 +38,11 @@ class RateSources(private val http: HttpFetcher = HttpFetcher()) {
     /** Daily snapshot for [date]; used for "yesterday" when the app has no saved rate for that day. */
     suspend fun fetchDaily(date: LocalDate): MarketQuote? = withContext(Dispatchers.IO) {
         currencyApi(date.toString())
+    }
+
+    /** The published market.json (import duty and city premiums), unparsed; null if unreachable. */
+    suspend fun fetchMarketData(): String? = withContext(Dispatchers.IO) {
+        attempt(SOURCE_MARKET_DATA) { http.get(GoldConfig.MARKET_DATA_URL) }
     }
 
     private fun goldApi(): MarketQuote? = attempt(SOURCE_GOLD_API) {
@@ -86,6 +93,7 @@ class RateSources(private val http: HttpFetcher = HttpFetcher()) {
         const val SOURCE_GOLD_API = "gold-api.com"
         const val SOURCE_FRANKFURTER = "Frankfurter"
         const val SOURCE_CURRENCY_API = "currency-api"
+        const val SOURCE_MARKET_DATA = "market.json"
 
         const val GOLD_API_XAU_INR = "https://api.gold-api.com/price/XAU/INR"
         const val FRANKFURTER_USD_INR = "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR"

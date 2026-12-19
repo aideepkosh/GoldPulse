@@ -22,8 +22,8 @@ android {
         applicationId = "com.deepkosh.goldpulse"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     androidResources {
@@ -66,6 +66,15 @@ android {
     }
 }
 
+// market-data/market.json (import duty and city premiums) is published on GitHub Pages and
+// also bundled as an asset, so the app has current numbers offline and on first launch.
+val marketDataDir: String = rootProject.file("market-data").path
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addStaticSourceDirectory(marketDataDir)
+    }
+}
+
 if (!keystorePropertiesFile.exists()) {
     logger.warn("GoldPulse: keystore.properties not found - release builds will be unsigned. See README.md.")
 }
@@ -87,4 +96,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // Real org.json for JVM unit tests (android.jar only has stubs).
+    testImplementation(libs.org.json)
 }
